@@ -35,23 +35,27 @@ export function quantizeToBeats(notes: TimedNote[], bpm: number): NoteEvent[] {
   const rawBeatFractions = notes.flatMap((note) => [fractionalBeat(note.startMs / msPerBeat), fractionalBeat(note.durationMs / msPerBeat)]);
   const gridStep = selectGridStep(rawBeatFractions);
 
-  // Notes are assumed to already be in chronological order (one melody line, not overlapping
-  // input), so quantizing each note's duration can be capped against the very next note's own
-  // quantized onset - rounding durations up to the grid shouldn't make a note's end run past
-  // where the next one begins.
+  // Notes are assumed to already be in chronological order (one melody line). Quantizing a
+  // note's duration can round it up past where the next note begins even though the raw notes
+  // didn't overlap - cap against the next note's own quantized onset to avoid introducing that
+  // overlap, but only when the *raw* notes were actually non-overlapping to begin with; a note
+  // that's deliberately sustained past its neighbor's onset in the source data keeps its length.
   const quantizedStartBeats = notes.map((note) => roundToGrid(note.startMs / msPerBeat, gridStep));
 
   return notes.map((note, index) => {
     const rawStartBeat = note.startMs / msPerBeat;
+    const rawEndBeat = rawStartBeat + note.durationMs / msPerBeat;
     const startBeat = quantizedStartBeats[index];
+    const nextNote = notes[index + 1];
     const nextStartBeat = quantizedStartBeats[index + 1];
 
     let durationBeats = Math.max(gridStep, roundToGrid(note.durationMs / msPerBeat, gridStep));
+    const rawNotesDontOverlap = nextNote !== undefined && rawEndBeat <= nextNote.startMs / msPerBeat;
     const gapToNextBeat = nextStartBeat === undefined ? undefined : nextStartBeat - startBeat;
     // Only cap when there's an actual gap to fit into - two distinct notes that happen to
     // quantize to the same onset still need a positive duration each, so leave the enforced
     // minimum above in place rather than erasing the earlier note down to zero.
-    if (gapToNextBeat !== undefined && gapToNextBeat > 0) {
+    if (rawNotesDontOverlap && gapToNextBeat !== undefined && gapToNextBeat > 0) {
       durationBeats = Math.min(durationBeats, gapToNextBeat);
     }
 
