@@ -49,18 +49,23 @@ export function quantizeToBeats(notes: TimedNote[], bpm: number): NoteEvent[] {
 }
 
 /**
- * Picks whichever candidate grid minimizes the sum of |raw - rounded| error
+ * Picks whichever candidate grid minimizes the total quantization error
  * across every onset and duration in the set (docs/specs/rhythm.md asks for
  * both: a note can sit on-grid at its start yet have an off-grid length,
- * e.g. a triplet-length note starting on a beat). Ties (including an empty
- * input) favor the first candidate in `GRID_CANDIDATES` (the straight grid).
+ * e.g. a triplet-length note starting on a beat). Each value's error is
+ * measured as a fraction of that candidate's own step size (0 = exactly on
+ * the grid, 0.5 = exactly halfway between grid points) rather than a raw
+ * beat difference, so a handful of long notes can't outweigh many short
+ * ones just because their raw rounding distance happens to be larger in
+ * absolute beats. Ties (including an empty input) favor the first
+ * candidate in `GRID_CANDIDATES` (the straight grid).
  */
 function selectGridStep(rawBeatValues: number[]): number {
   let bestStep = GRID_CANDIDATES[0].stepBeats;
   let bestError = Infinity;
 
   for (const candidate of GRID_CANDIDATES) {
-    const error = rawBeatValues.reduce((sum, value) => sum + Math.abs(value - roundToGrid(value, candidate.stepBeats)), 0);
+    const error = rawBeatValues.reduce((sum, value) => sum + normalizedGridError(value, candidate.stepBeats), 0);
     if (error < bestError) {
       bestError = error;
       bestStep = candidate.stepBeats;
@@ -68,6 +73,10 @@ function selectGridStep(rawBeatValues: number[]): number {
   }
 
   return bestStep;
+}
+
+function normalizedGridError(valueInBeats: number, stepBeats: number): number {
+  return Math.abs(valueInBeats - roundToGrid(valueInBeats, stepBeats)) / stepBeats;
 }
 
 function roundToGrid(valueInBeats: number, stepBeats: number): number {
