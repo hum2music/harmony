@@ -11,6 +11,10 @@ const DEFAULT_CYCLE_LENGTH_BARS = 4;
  */
 export function estimateSongStructure(chords: ChordEvent[], cycleLengthBars = DEFAULT_CYCLE_LENGTH_BARS): SongSection[] {
   if (chords.length === 0) return [];
+  // A non-positive cycle length would never advance `start` below, looping forever.
+  if (!Number.isFinite(cycleLengthBars) || cycleLengthBars <= 0) {
+    throw new RangeError(`cycleLengthBars must be a positive number, got ${cycleLengthBars}`);
+  }
 
   const symbols = chords.map((chord) => chord.symbol);
   const sections: SongSection[] = [];

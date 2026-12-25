@@ -19,6 +19,12 @@ export interface HarmonyAnalysis {
 export interface AnalyzeHarmonyOptions {
   overrideBpm?: number;
   progressionWeights?: ProgressionSearchWeights;
+  /**
+   * Overrides `estimateSongStructure`'s fixed 4-bar cycle-length assumption
+   * for a song whose actual phrase length is known to be something else
+   * (e.g. 8-bar verses). Omitted entirely: keeps the 4-bar default.
+   */
+  songStructureCycleLengthBars?: number;
 }
 
 /** Harmony analysis pipeline: timed notes -> tempo/key candidates -> quantized melody -> chord progression -> song structure. */
@@ -32,7 +38,7 @@ export function analyzeHarmony(notes: TimedNote[], options: AnalyzeHarmonyOption
   const keyCandidates = estimateKey(notes);
   const bars = groupNotesIntoBars(melody);
   const chords = searchChordProgression(bars, keyCandidates[0], resolvedOptions.progressionWeights);
-  const songSections = estimateSongStructure(chords);
+  const songSections = estimateSongStructure(chords, resolvedOptions.songStructureCycleLengthBars);
 
   return { tempoCandidates, selectedBpm, keyCandidates, melody, chords, songSections };
 }
