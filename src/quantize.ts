@@ -28,8 +28,8 @@ const GRID_CANDIDATES: GridCandidate[] = [
  */
 export function quantizeToBeats(notes: TimedNote[], bpm: number): NoteEvent[] {
   const msPerBeat = 60000 / bpm;
-  const rawStartBeats = notes.map((note) => note.startMs / msPerBeat);
-  const gridStep = selectGridStep(rawStartBeats);
+  const rawBeatValues = notes.flatMap((note) => [note.startMs / msPerBeat, note.durationMs / msPerBeat]);
+  const gridStep = selectGridStep(rawBeatValues);
 
   return notes.map((note) => {
     const rawStartBeat = note.startMs / msPerBeat;
@@ -49,16 +49,18 @@ export function quantizeToBeats(notes: TimedNote[], bpm: number): NoteEvent[] {
 }
 
 /**
- * Picks whichever candidate grid minimizes the sum of |raw - rounded| onset
- * error across every note in the set. Ties (including an empty note set)
- * favor the first candidate in `GRID_CANDIDATES` (the straight grid).
+ * Picks whichever candidate grid minimizes the sum of |raw - rounded| error
+ * across every onset and duration in the set (docs/specs/rhythm.md asks for
+ * both: a note can sit on-grid at its start yet have an off-grid length,
+ * e.g. a triplet-length note starting on a beat). Ties (including an empty
+ * input) favor the first candidate in `GRID_CANDIDATES` (the straight grid).
  */
-function selectGridStep(rawStartBeats: number[]): number {
+function selectGridStep(rawBeatValues: number[]): number {
   let bestStep = GRID_CANDIDATES[0].stepBeats;
   let bestError = Infinity;
 
   for (const candidate of GRID_CANDIDATES) {
-    const error = rawStartBeats.reduce((sum, raw) => sum + Math.abs(raw - roundToGrid(raw, candidate.stepBeats)), 0);
+    const error = rawBeatValues.reduce((sum, value) => sum + Math.abs(value - roundToGrid(value, candidate.stepBeats)), 0);
     if (error < bestError) {
       bestError = error;
       bestStep = candidate.stepBeats;
