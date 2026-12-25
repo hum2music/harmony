@@ -47,8 +47,12 @@ export function quantizeToBeats(notes: TimedNote[], bpm: number): NoteEvent[] {
     const nextStartBeat = quantizedStartBeats[index + 1];
 
     let durationBeats = Math.max(gridStep, roundToGrid(note.durationMs / msPerBeat, gridStep));
-    if (nextStartBeat !== undefined) {
-      durationBeats = Math.min(durationBeats, Math.max(0, nextStartBeat - startBeat));
+    const gapToNextBeat = nextStartBeat === undefined ? undefined : nextStartBeat - startBeat;
+    // Only cap when there's an actual gap to fit into - two distinct notes that happen to
+    // quantize to the same onset still need a positive duration each, so leave the enforced
+    // minimum above in place rather than erasing the earlier note down to zero.
+    if (gapToNextBeat !== undefined && gapToNextBeat > 0) {
+      durationBeats = Math.min(durationBeats, gapToNextBeat);
     }
 
     return {
