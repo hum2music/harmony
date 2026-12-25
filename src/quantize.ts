@@ -28,13 +28,28 @@ const GRID_CANDIDATES: GridCandidate[] = [
  */
 export function quantizeToBeats(notes: TimedNote[], bpm: number): NoteEvent[] {
   const msPerBeat = 60000 / bpm;
-  const rawBeatValues = notes.flatMap((note) => [note.startMs / msPerBeat, note.durationMs / msPerBeat]);
-  const gridStep = selectGridStep(rawBeatValues);
+  // Only the position *within* a beat (not which beat it's in) is relevant to how well a grid
+  // fits, since both candidate steps divide a beat evenly - using the fractional part keeps the
+  // score from drifting with a note's absolute position in a long song (floating-point rounding
+  // of a non-terminating fraction like 1/3 accumulates slightly with magnitude otherwise).
+  const rawBeatFractions = notes.flatMap((note) => [fractionalBeat(note.startMs / msPerBeat), fractionalBeat(note.durationMs / msPerBeat)]);
+  const gridStep = selectGridStep(rawBeatFractions);
 
-  return notes.map((note) => {
+  // Notes are assumed to already be in chronological order (one melody line, not overlapping
+  // input), so quantizing each note's duration can be capped against the very next note's own
+  // quantized onset - rounding durations up to the grid shouldn't make a note's end run past
+  // where the next one begins.
+  const quantizedStartBeats = notes.map((note) => roundToGrid(note.startMs / msPerBeat, gridStep));
+
+  return notes.map((note, index) => {
     const rawStartBeat = note.startMs / msPerBeat;
-    const startBeat = roundToGrid(rawStartBeat, gridStep);
-    const durationBeats = Math.max(gridStep, roundToGrid(note.durationMs / msPerBeat, gridStep));
+    const startBeat = quantizedStartBeats[index];
+    const nextStartBeat = quantizedStartBeats[index + 1];
+
+    let durationBeats = Math.max(gridStep, roundToGrid(note.durationMs / msPerBeat, gridStep));
+    if (nextStartBeat !== undefined) {
+      durationBeats = Math.min(durationBeats, Math.max(0, nextStartBeat - startBeat));
+    }
 
     return {
       pitch: note.pitch,
@@ -46,6 +61,10 @@ export function quantizeToBeats(notes: TimedNote[], bpm: number): NoteEvent[] {
       },
     };
   });
+}
+
+function fractionalBeat(valueInBeats: number): number {
+  return valueInBeats % 1;
 }
 
 /**
