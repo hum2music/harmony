@@ -68,7 +68,7 @@ export function quantizeToBeats(notes: TimedNote[], bpm: number): NoteEvent[] {
 }
 
 function fractionalBeat(valueInBeats: number): number {
-  return valueInBeats % 1;
+  return ((valueInBeats % 1) + 1) % 1;
 }
 
 /**
